@@ -1,0 +1,12 @@
+# AnyCA HSM provider example.
+#
+# Pass this file with -m/--hsm-config to anyca-cli and anyca-server.
+# hsm_providers is required and every entry needs a unique name and a library
+# path.  model and serial are optional; a PKCS #11 URI without provider= uses
+# them to select an entry.
+
+hsm_providers:
+  - name: "softhsm"
+    model: "SoftHSM v2"
+    #serial: "3dfe48398b2b6b63"
+    library: "/usr/lib/softhsm/libsofthsm2.so"

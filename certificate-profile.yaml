@@ -1,0 +1,55 @@
+# AnyCA certificate profile example.
+#
+# Pass this file with -p/--profile on anyca-cli.  Select a profile with
+# --certificate-profile on ca create, cert new-root and cert issue --basic.
+# Every part of a profile is optional; only the parts that are present add
+# extensions:
+#
+#   usage      basic_usages       -> keyUsage (critical)
+#              enhanced_usage_oids -> extendedKeyUsage
+#   policy     cps                -> certificatePolicies
+#   template   aia                -> authorityInfoAccess
+#              crl_uris           -> cRLDistributionPoints
+
+certificate_profiles:
+  # The default profile for "ca create": CA key usages only.
+  - name: "ca"
+    usage:
+      basic_usages:
+        - "digitalSignature"
+        - "keyCertSign"
+        - "cRLSign"
+
+  # No usage part: only the policy and authority-information extensions are
+  # added.
+  - name: "default"
+    policy:
+      cps:
+        - oid: "2.23.140.1.4.1"
+    template:
+      aia:
+        issuer_uris:
+          - "http://127.0.0.1/ca.crt"
+        ocsp_uris:
+          - "http://127.0.0.1/ocsp/ca"
+      crl_uris:
+        - "http://127.0.0.1/crl/ca.crl"
+
+  # All three parts.
+  - name: "code-signing"
+    usage:
+      basic_usages:
+        - "digitalSignature"
+      enhanced_usage_oids:
+        - "1.3.6.1.5.5.7.3.3"
+    policy:
+      cps:
+        - oid: "2.23.140.1.4.1"
+    template:
+      aia:
+        issuer_uris:
+          - "http://127.0.0.1/ca.crt"
+        ocsp_uris:
+          - "http://127.0.0.1/ocsp/ca"
+      crl_uris:
+        - "http://127.0.0.1/crl/ca.crl"

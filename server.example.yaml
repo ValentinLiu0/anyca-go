@@ -1,0 +1,37 @@
+# AnyCA server configuration example.
+#
+# Pass it with -s/--server-config.  The database is selected with
+# -d/--database and the HSM providers with -m/--hsm-config:
+#
+#   anyca-server -d store.db -m hsm-providers.yaml -s server.yaml
+#
+# This file carries the HTTP listener and the directories used for CRL and CA
+# certificate publication.  Certificate profiles are a CLI concern and are
+# passed to anyca-cli with -p/--profile.
+
+http:
+  # Bind to loopback unless the service is meant to be reachable directly.
+  # Prefer native TLS (below) or a TLS-terminating reverse proxy.
+  address: "127.0.0.1"
+  port: 8080
+  # 0 or omitted uses the defaults: 1024 connections, 1000 requests/s,
+  # burst 2000.
+  #max_connections: 1024
+  #requests_per_second: 1000
+  #request_burst: 2000
+  # Native TLS.  Set both files or neither; TLS 1.2 is the minimum.
+  #tls_cert_file: "/etc/anyca/server.crt"
+  #tls_key_file: "/etc/anyca/server.key"
+  # Only honour X-Forwarded-For from these reverse-proxy addresses/CIDRs.
+  # Leave unset when clients connect directly; otherwise every client would
+  # share the proxy's rate-limit bucket.
+  #trusted_proxies:
+  #  - "127.0.0.1/32"
+  #  - "10.0.0.0/8"
+
+# Optional publish directories.  CRLs are written to
+# <crl_publish_path>/<CA-name>/<CA-name>.crl and CA certificates to
+# <cacerts_publish_path>/<CA-name>.crt, DER encoded.  The CLI equivalents are
+# --crl-publish-path and --cacerts-publish-path.
+crl_publish_path: "/opt/anyca/crl"
+cacerts_publish_path: "/opt/anyca/cacerts"
