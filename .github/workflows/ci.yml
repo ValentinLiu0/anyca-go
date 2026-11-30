@@ -19,8 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -55,19 +55,25 @@ jobs:
         include:
           - os: linux
             arch: amd64
+            ext: ""
           - os: linux
             arch: arm64
+            ext: ""
           - os: macos
             arch: amd64
+            ext: ""
           - os: macos
             arch: arm64
+            ext: ""
           - os: windows
             arch: amd64
+            ext: ".exe"
           - os: windows
             arch: arm64
+            ext: ".exe"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -75,11 +81,18 @@ jobs:
       - name: Build
         run: ./scripts/build/cross/build-${{ matrix.os }}-${{ matrix.arch }}.sh
 
-      - name: Upload binaries
-        uses: actions/upload-artifact@v4
+      - name: Upload anyca-cli
+        uses: actions/upload-artifact@v7
         with:
-          name: anyca-${{ matrix.os }}-${{ matrix.arch }}
-          path: out/*-${{ matrix.os }}-${{ matrix.arch }}*
+          path: out/anyca-cli-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.ext }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload anyca-server
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/anyca-server-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.ext }}
+          archive: false
           if-no-files-found: error
 
   deb:
@@ -91,8 +104,8 @@ jobs:
       matrix:
         arch: [amd64, arm64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -103,8 +116,8 @@ jobs:
         run: ./scripts/release/build-deb.sh
 
       - name: Upload package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: anyca-deb-${{ matrix.arch }}
           path: out/*_${{ matrix.arch }}.deb
+          archive: false
           if-no-files-found: error
