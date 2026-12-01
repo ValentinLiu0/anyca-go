@@ -15,8 +15,12 @@
 #
 # Package layout:
 #   /usr/bin/anyca-cli, /usr/bin/anyca-server
+#   /usr/lib/systemd/system/anyca-server.service
 #   /etc/anyca/{hsm-providers,certificate-profile,server}.yaml
 #   /opt/anyca/{store.db,crl,cacerts}  (runtime state, created by postinst)
+#
+# The service is installed but not enabled or started; postinst prints the
+# commands the administrator has to run after reviewing the configuration.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -48,12 +52,36 @@ CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" \
 	go build -trimpath -buildvcs=false -ldflags "$ldflags" -o "$build/anyca-server" ./cmd/anyca-server
 
 pkg="$build/pkg"
-mkdir -p "$pkg/DEBIAN" "$pkg/usr/bin" "$pkg/etc/anyca"
+mkdir -p "$pkg/DEBIAN" "$pkg/usr/bin" "$pkg/usr/lib/systemd/system" "$pkg/etc/anyca"
 
 install -m 0755 "$build/anyca-cli" "$build/anyca-server" "$pkg/usr/bin/"
 install -m 0644 hsm-providers.yaml "$pkg/etc/anyca/hsm-providers.yaml"
 install -m 0644 certificate-profile.yaml "$pkg/etc/anyca/certificate-profile.yaml"
 install -m 0644 server.example.yaml "$pkg/etc/anyca/server.yaml"
+
+cat >"$pkg/usr/lib/systemd/system/anyca-server.service" <<'EOF'
+[Unit]
+Description=AnyCA OCSP responder and CRL publisher
+Documentation=https://github.com/ValentinLiu0/anyca
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=anyca
+Group=anyca
+ExecStart=/usr/bin/anyca-server -d /opt/anyca/store.db -m /etc/anyca/hsm-providers.yaml -s /etc/anyca/server.yaml
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+chmod 0644 "$pkg/usr/lib/systemd/system/anyca-server.service"
 
 cat >"$pkg/DEBIAN/control" <<EOF
 Package: anyca
@@ -116,9 +144,67 @@ if [ ! -e /opt/anyca/store.db ]; then
 	install -o root -g anyca -m 0660 /dev/null /opt/anyca/store.db
 fi
 
+# The unit is installed but deliberately left disabled and stopped: the
+# administrator has to review the configuration and initialize the token
+# first.
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+
+cat <<'MSG'
+
+AnyCA server is installed but has NOT been enabled or started.
+Review /etc/anyca/server.yaml and /etc/anyca/hsm-providers.yaml, and make
+sure the anyca user can access the SoftHSM token. Then enable and start the
+service:
+
+    systemctl enable --now anyca-server
+
+Check its status and logs with:
+
+    systemctl status anyca-server
+    journalctl -u anyca-server
+
+MSG
+
 exit 0
 EOF
 chmod 0755 "$pkg/DEBIAN/postinst"
+
+cat >"$pkg/DEBIAN/prerm" <<'EOF'
+#!/bin/sh
+set -e
+
+# Stop the service on removal; it is only enabled manually, so there is
+# nothing to disable while upgrading.
+case "$1" in
+remove | purge)
+	if [ -d /run/systemd/system ]; then
+		systemctl stop anyca-server.service >/dev/null 2>&1 || true
+	fi
+	;;
+esac
+
+exit 0
+EOF
+chmod 0755 "$pkg/DEBIAN/prerm"
+
+cat >"$pkg/DEBIAN/postrm" <<'EOF'
+#!/bin/sh
+set -e
+
+case "$1" in
+remove | purge)
+	if [ -d /run/systemd/system ]; then
+		systemctl disable anyca-server.service >/dev/null 2>&1 || true
+		systemctl daemon-reload >/dev/null 2>&1 || true
+	fi
+	;;
+esac
+
+exit 0
+EOF
+chmod 0755 "$pkg/DEBIAN/postrm"
 
 mkdir -p out
 output="out/anyca_${deb_version}_${arch}.deb"
