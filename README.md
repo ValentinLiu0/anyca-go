@@ -164,7 +164,9 @@ anyca-server -d store.db -m hsm-providers.yaml -s server.yaml
 
 - `-d`/`--database <path>` — SQLite database file.  Required by store-backed
   commands (`ca`, most `cert` commands and `crl publish`); `hsm` commands and
-  `cert new-root` do not open the store.
+  `cert new-root` do not open the store.  The value is a plain filesystem
+  path; SQLite DSN forms (`?` parameters, `file:` URIs and `:memory:`) are
+  rejected.
 - `-m`/`--hsm-config <path>` — HSM provider file.  Required by both programs.
 - `-p`/`--profile <path>` — certificate profile file.  Optional; commands
   that select a profile need it.
@@ -172,6 +174,10 @@ anyca-server -d store.db -m hsm-providers.yaml -s server.yaml
   section and optional publish directories.  Required by the server.
 - `--crl-publish-path` and `--cacerts-publish-path` — CLI publish
   directories; the server reads the equivalent keys from its own file.
+  Directories created by either program are group-writable with the setgid
+  bit, so root and the service account can publish into the same tree.
+  Existing directories keep their permissions; the Debian package
+  normalizes its own `/opt/anyca/{crl,cacerts}` tree at install time.
 
 HSM providers live in the file passed with `-m/--hsm-config`;
 [hsm-providers.yaml](hsm-providers.yaml) is the example.  The file contains a
@@ -259,7 +265,8 @@ public keys and certificates.
   `application/ocsp-response`.
 - `POST /acme/...` → `501 Not Implemented`.
 - Unknown paths → `400 Bad Request`; unsupported methods → `405`; chunked
-  POST → `501`; missing `Content-Length` → `411`; bodies over 10 KiB → `413`.
+  POST → `501`; missing `Content-Length` → `411`; bodies over 10 KiB → `413`;
+  requests with more than 32 SingleRequests → OCSP `malformedRequest`.
 - Per-IP token buckets (`requests_per_second`, `request_burst`) with the
   C server's defaults (1000 requests/s, burst 2000) and a 503 response when
   exhausted; a connection cap from `max_connections` (default 1024).

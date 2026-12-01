@@ -433,6 +433,34 @@ func TestOpenPreservesExistingPermissions(t *testing.T) {
 	}
 }
 
+// TestOpenRejectsDSNSyntax checks that a path is either used literally by
+// both the pre-open and SQLite, or rejected.  Accepting '?', a "file:" URI or
+// ":memory:" would make the two open different databases.
+func TestOpenRejectsDSNSyntax(t *testing.T) {
+	directory := t.TempDir()
+	cases := []struct {
+		name string
+		path string
+	}{
+		{"query", filepath.Join(directory, "store?prod.db")},
+		{"file URI", "file:" + filepath.Join(directory, "store.db")},
+		{"memory", ":memory:"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := Open(test.path); !errors.Is(err, ErrArgument) {
+				t.Fatalf("Open(%q) error = %v, want ErrArgument", test.path, err)
+			}
+		})
+	}
+	if _, err := os.Stat(filepath.Join(directory, "store?prod.db")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("rejected path created a file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, "store.db")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("rejected file URI created a file: %v", err)
+	}
+}
+
 // TestOpenErrorNamesFailingStep checks that an open failure reports the store
 // path, the step that failed and the underlying cause, and that the cause
 // stays inspectable with errors.As.

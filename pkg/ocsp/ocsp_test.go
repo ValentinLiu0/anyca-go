@@ -238,6 +238,42 @@ func TestSingleRequestExtensionNonce(t *testing.T) {
 	}
 }
 
+// A request with many SingleRequests would otherwise multiply the database
+// work done for one HTTP request, so the parser bounds the query count.
+func TestParseRequestQueryLimit(t *testing.T) {
+	build := func(count int) []byte {
+		id := certIDASN1{
+			HashAlgorithm: pkix.AlgorithmIdentifier{
+				Algorithm:  x509util.OIDSHA1,
+				Parameters: asn1.RawValue{FullBytes: []byte{0x05, 0x00}},
+			},
+			IssuerNameHash: bytes.Repeat([]byte{0x01}, 20),
+			IssuerKeyHash:  bytes.Repeat([]byte{0x02}, 20),
+			SerialNumber:   big.NewInt(1),
+		}
+		singles := make([]singleRequestASN1, count)
+		for index := range singles {
+			singles[index] = singleRequestASN1{CertID: id}
+		}
+		der, err := asn1.Marshal(ocspRequestASN1{TBS: tbsRequestASN1{RequestList: singles}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return der
+	}
+
+	request, err := ParseRequest(build(MaxQueries))
+	if err != nil {
+		t.Fatalf("ParseRequest(%d queries): %v", MaxQueries, err)
+	}
+	if request.QueryCount() != MaxQueries {
+		t.Errorf("queries = %d, want %d", request.QueryCount(), MaxQueries)
+	}
+	if _, err := ParseRequest(build(MaxQueries + 1)); !errors.Is(err, ErrRequestDecode) {
+		t.Errorf("ParseRequest(%d queries) error = %v, want ErrRequestDecode", MaxQueries+1, err)
+	}
+}
+
 func TestParseAndGenerate(t *testing.T) {
 	_, _, caCert, signerKey, _, signerCert := makeCertificates(t)
 	nonce := []byte("0123456789abcdef")

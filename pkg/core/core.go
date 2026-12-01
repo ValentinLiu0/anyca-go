@@ -1020,7 +1020,9 @@ func (c *Core) publishCRL(runtime *ManagedCA) error {
 		return fmt.Errorf("CA %s: certificate is not currently valid; refusing to publish a CRL", runtime.Name)
 	}
 	directory := joinPath(c.crlPublishPath, runtime.Name)
-	if err := makeDirs(directory); err != nil {
+	// The setgid bit keeps new entries in the shared group and 0770 lets both
+	// root and the service account publish, matching /opt/anyca/crl.
+	if err := makeDirs(directory, crlPublishDirMode); err != nil {
 		return fmt.Errorf("CA %s: cannot create the CRL directory %s: %w", runtime.Name, directory, err)
 	}
 	lock, err := lockFile(joinPath(directory, ".crl.lock"))

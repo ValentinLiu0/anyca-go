@@ -150,13 +150,16 @@ anyca-server -d store.db -m hsm-providers.yaml -s server.yaml
 
 - `-d`/`--database <path>`：SQLite 数据库文件。使用数据库的命令（`ca`、
   多数 `cert` 命令和 `crl publish`）需要该参数；`hsm` 命令和
-  `cert new-root` 不打开数据库。
+  `cert new-root` 不打开数据库。该值是普通文件系统路径；SQLite DSN 形式
+  （`?` 参数、`file:` URI 和 `:memory:`）会被拒绝。
 - `-m`/`--hsm-config <path>`：HSM 提供者文件，两个程序都必填。
 - `-p`/`--profile <path>`：证书配置档文件。可选；选择配置档的命令需要它。
 - `-s`/`--server-config <path>`：服务端文件，包含必填的 `http` 段和可选的
   发布目录；服务端必填。
 - `--crl-publish-path` 与 `--cacerts-publish-path`：CLI 的发布目录；服务端
-  从自己的文件读取同名配置项。
+  从自己的文件读取同名配置项。两个程序创建目录时会加上组写权限和 setgid
+  位，使 root 与服务账号可以写入同一目录；已存在的目录保持原权限。Debian
+  软件包安装时会修正自身 `/opt/anyca/{crl,cacerts}` 树的权限。
 
 HSM 提供者位于 `-m/--hsm-config` 指定的文件；
 [hsm-providers.yaml](hsm-providers.yaml) 是示例。文件中只有
@@ -234,7 +237,8 @@ anyca-cli hsm   list | token-info | key-list | key-info | fetch-uri | search-key
   `application/ocsp-response`。
 - `POST /acme/...` → `501 Not Implemented`。
 - 未知路径 → `400`；不支持的方法 → `405`；分块 POST → `501`；缺少
-  `Content-Length` → `411`；请求体超过 10 KiB → `413`。
+  `Content-Length` → `411`；请求体超过 10 KiB → `413`；SingleRequest 超过
+  32 个 → OCSP `malformedRequest`。
 - 按客户端 IP 的令牌桶限流（`requests_per_second`、`request_burst`，默认
   1000 请求/秒、突发 2000），超限返回 503；连接数上限由
   `max_connections` 控制（默认 1024）。

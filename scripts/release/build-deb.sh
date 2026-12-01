@@ -144,6 +144,15 @@ if [ ! -e /opt/anyca/store.db ]; then
 	install -o root -g anyca -m 0660 /dev/null /opt/anyca/store.db
 fi
 
+# Earlier releases created per-CA publish directories with the process umask,
+# which leaves them root-owned and not group-writable.  Normalize the
+# package-owned tree so the anyca service account can publish there too.
+for dir in /opt/anyca/crl /opt/anyca/cacerts; do
+	[ -d "$dir" ] || continue
+	find "$dir" -type d -exec chmod 2770 {} + -exec chgrp anyca {} +
+	find "$dir" -type f -name .crl.lock -exec chmod 0660 {} + -exec chgrp anyca {} +
+done
+
 # The unit is installed but deliberately left disabled and stopped: the
 # administrator has to review the configuration and initialize the token
 # first.

@@ -141,6 +141,15 @@ func Open(path string) (*Store, error) {
 	if path == "" {
 		return nil, fmt.Errorf("%w: store path is not set", ErrArgument)
 	}
+	// modernc.org/sqlite treats the string as a DSN: a non-"file:" path is
+	// truncated at the first '?', "file:" selects SQLite's URI syntax, and
+	// ":memory:" is not a persistent store.  The pre-open below would act on
+	// the literal path while SQLite opens a different database, so only plain
+	// filesystem paths are accepted.
+	if strings.ContainsRune(path, '?') || path == ":memory:" ||
+		(len(path) >= len("file:") && strings.EqualFold(path[:len("file:")], "file:")) {
+		return nil, fmt.Errorf("%w: store path %q must be a plain filesystem path, not a SQLite DSN", ErrArgument, path)
+	}
 	// OpenFile applies mode 0600 only when it creates the database.  An
 	// existing store is deliberately left untouched: an operator may have
 	// given a service group access, and running the CLI or server as root or

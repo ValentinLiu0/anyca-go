@@ -250,6 +250,11 @@ func (c CertID) Serial() []byte {
 // though the responder may choose not to echo them.
 const maxNonceLength = 128
 
+// MaxQueries bounds the number of SingleRequests in one OCSP request.  The
+// responder performs database work for every query, so without a bound a
+// 10 KiB request could turn one HTTP transaction into hundreds of lookups.
+const MaxQueries = 32
+
 // Request is a parsed OCSP request.
 type Request struct {
 	certIDs    []CertID
@@ -324,6 +329,10 @@ func ParseRequest(der []byte) (*Request, error) {
 	}
 	if len(envelope.TBS.RequestList) == 0 {
 		return nil, fmt.Errorf("%w: request contains no queries", ErrRequestDecode)
+	}
+	if len(envelope.TBS.RequestList) > MaxQueries {
+		return nil, fmt.Errorf("%w: request contains %d queries (maximum %d)",
+			ErrRequestDecode, len(envelope.TBS.RequestList), MaxQueries)
 	}
 	version := envelope.TBS.Version
 	if len(version.FullBytes) > 0 {

@@ -27,7 +27,9 @@ func PublishCACertificateFile(directory, name string, der []byte) error {
 	if !ca.NameIsValid(name) {
 		return errors.New("CA name is not valid as a file name")
 	}
-	if err := makeDirs(directory); err != nil {
+	// Public CA certificates stay world-readable; the group write bit lets
+	// root and the service account update them.
+	if err := makeDirs(directory, cacertsPublishDirMode); err != nil {
 		return fmt.Errorf("cannot create the publish directory: %w", err)
 	}
 	path := joinPath(directory, name+".crt")

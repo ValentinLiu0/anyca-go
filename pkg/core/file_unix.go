@@ -23,9 +23,26 @@ type fileLock struct {
 }
 
 func lockFile(path string) (*fileLock, error) {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	// O_NOFOLLOW keeps a writable publish directory from redirecting the
+	// chmod below (or the lock) to another file through a symlink.
+	fd, err := unix.Open(path, unix.O_CREAT|unix.O_RDWR|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o660)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("cannot open lock file %s: %w", path, err)
+	}
+	file := os.NewFile(uintptr(fd), path)
+	if file == nil {
+		_ = unix.Close(fd)
+		return nil, fmt.Errorf("cannot open lock file %s", path)
+	}
+	// The lock is shared by root and the service account.  File creation is
+	// masked by the umask, so set the mode explicitly; a file created by an
+	// older package version may also still be owner-only.
+	if err := file.Chmod(0o660); err != nil {
+		info, infoErr := file.Stat()
+		if infoErr != nil || info.Mode().Perm()&0o060 != 0o060 {
+			_ = file.Close()
+			return nil, fmt.Errorf("cannot make %s group-writable: %w", path, err)
+		}
 	}
 	if err := unix.Flock(int(file.Fd()), unix.LOCK_EX); err != nil {
 		_ = file.Close()
