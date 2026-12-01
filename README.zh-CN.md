@@ -174,6 +174,13 @@ PKCS #11 URI。
 | `policy` | `cps` | certificatePolicies |
 | `template` | `aia`、`crl_uris` | authorityInfoAccess、cRLDistributionPoints |
 
+配置档还可以用两个顶层开关控制密钥标识扩展：`subject_key_identifier` 和
+`authority_key_identifier`，默认均为 `true`；设为 `false` 即省略对应扩展。
+`authorityKeyIdentifier` 仅在证书有签发者证书时添加（自签名根证书没有），
+`cert issue` 上的 `--no-aki`/`--no-ski` 仍然可以省略对应扩展。如果配置档为
+CA 证书添加 `authorityKeyIdentifier`，或为终端实体证书添加
+`subjectKeyIdentifier`，签发时会输出警告；把对应开关设为 `false` 即可省略。
+
 在 `ca create`、`cert new-root` 和 `cert issue --basic` 上用
 `--certificate-profile` 选择配置档；`ca create` 默认使用 `ca` 配置档。
 

@@ -190,6 +190,16 @@ that are present add extensions:
 | `policy` | `cps` | certificatePolicies |
 | `template` | `aia`, `crl_uris` | authorityInfoAccess, cRLDistributionPoints |
 
+Two profile-level switches, `subject_key_identifier` and
+`authority_key_identifier`, control the key identifier extensions.  Both
+default to `true`; set one to `false` to omit that extension.
+`authorityKeyIdentifier` is only added when the certificate has an issuer
+certificate (a self-signed root has none), and `--no-aki`/`--no-ski` still
+suppress the extensions on `cert issue`.  A profile that adds
+`authorityKeyIdentifier` to a CA certificate or `subjectKeyIdentifier` to an
+end-entity certificate prints a warning; set the matching switch to `false`
+to omit the extension.
+
 Select a profile with `--certificate-profile` on `ca create`, `cert new-root`
 and `cert issue --basic`; `ca create` defaults to the `ca` profile.
 

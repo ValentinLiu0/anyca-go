@@ -166,6 +166,38 @@ func resolveCertificateValidity(issuer *x509.Certificate, notBefore int64,
 	return cert.ResolveValidity(issuer, notBefore, validityDays, notAfter)
 }
 
+// keyIdentifierExtensions reports whether the certificate receives the
+// subjectKeyIdentifier and authorityKeyIdentifier extensions.  The profile
+// switches decide, defaulting to true when unset.  authorityKeyIdentifier
+// still requires an issuer certificate, and on the CSR issuance path the
+// --no-ski and --no-aki options suppress the extensions.
+func keyIdentifierExtensions(profile *config.CertificateProfile,
+	options *certificateOptions, selfSigned bool) (addSKI, addAKI bool) {
+	addSKI = profile.IncludesSubjectKeyIdentifier()
+	addAKI = !selfSigned && profile.IncludesAuthorityKeyIdentifier()
+	if options.request != nil {
+		addSKI = addSKI && options.addSKI
+		addAKI = addAKI && options.addAKI
+	}
+	return addSKI, addAKI
+}
+
+// warnKeyIdentifierPolicy warns when a profile adds an extension that is
+// usually omitted for the certificate type: authorityKeyIdentifier on a CA
+// certificate and subjectKeyIdentifier on an end-entity certificate.
+func (a *app) warnKeyIdentifierPolicy(profile *config.CertificateProfile,
+	isCA, addSKI, addAKI bool) {
+	if profile == nil {
+		return
+	}
+	if isCA && addAKI {
+		a.warnf("certificate profile %s adds authorityKeyIdentifier to a CA certificate; set authority_key_identifier: false in the profile to omit it", profile.Name)
+	}
+	if !isCA && addSKI {
+		a.warnf("certificate profile %s adds subjectKeyIdentifier to an end-entity certificate; set subject_key_identifier: false in the profile to omit it", profile.Name)
+	}
+}
+
 // issueCertificate is the single entry point for every certificate the CLI
 // issues: CA certificates, certificates built from a PKCS #10 request, and
 // OCSP signer certificates.  It validates the subject key source, the issuer
@@ -322,16 +354,17 @@ func (a *app) issueCertificate(cfg *config.Config, options *certificateOptions) 
 		return nil, false
 	}
 
-	// An HSM-backed subject key always gets a subject key identifier.  The CSR
-	// path keeps the established behavior: only CA certificates get one
-	// unless --no-ski disables it.
-	if request == nil || (options.isCA && options.addSKI) {
+	// The profile switches decide the key identifier extensions; both default
+	// to true, and authorityKeyIdentifier needs an issuer certificate.
+	addSubjectKeyIdentifier, addAuthorityKeyIdentifier := keyIdentifierExtensions(profile, options, selfSigned)
+	a.warnKeyIdentifierPolicy(profile, options.isCA, addSubjectKeyIdentifier, addAuthorityKeyIdentifier)
+	if addSubjectKeyIdentifier {
 		if err := builder.AddSubjectKeyIdentifier(); err != nil {
 			a.errorf("%v", err)
 			return nil, false
 		}
 	}
-	if !selfSigned && (request == nil || options.addAKI) {
+	if addAuthorityKeyIdentifier {
 		if err := builder.AddAuthorityKeyIdentifier(); err != nil {
 			a.errorf("%v", err)
 			return nil, false

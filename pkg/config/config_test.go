@@ -198,6 +198,8 @@ func TestLoadProfileErrors(t *testing.T) {
 		{"cps missing oid", "certificate_profiles:\n  - name: p\n    policy:\n      cps:\n        - uri: u\n", "missing required key 'certificate_profiles[].policy.cps[].oid'"},
 		{"template aia not a mapping", "certificate_profiles:\n  - name: p\n    template:\n      aia: 1\n", "must be a mapping"},
 		{"unknown aia key", "certificate_profiles:\n  - name: p\n    template:\n      aia:\n        bogus: 1\n", "unknown key 'bogus'"},
+		{"subject key identifier not a boolean", "certificate_profiles:\n  - name: p\n    subject_key_identifier: yes\n", "subject_key_identifier must be a boolean"},
+		{"authority key identifier not a boolean", "certificate_profiles:\n  - name: p\n    authority_key_identifier: 1\n", "authority_key_identifier must be a boolean"},
 		{"duplicate profile name", "certificate_profiles:\n  - name: p\n  - name: p\n", "duplicate certificate_profiles name"},
 	}
 	for _, test := range cases {
@@ -210,6 +212,60 @@ func TestLoadProfileErrors(t *testing.T) {
 		if !strings.Contains(err.Error(), test.want) {
 			t.Errorf("%s: error %q does not contain %q", test.name, err, test.want)
 		}
+	}
+}
+
+func TestLoadProfileKeyIdentifierSwitches(t *testing.T) {
+	path := writeTestFiles(t, map[string]string{"profiles.yaml": `certificate_profiles:
+  - name: "default"
+  - name: "explicit-true"
+    subject_key_identifier: true
+    authority_key_identifier: true
+  - name: "disabled"
+    subject_key_identifier: false
+    authority_key_identifier: false
+`}, "profiles.yaml")
+	profiles, err := LoadCertificateProfiles(path)
+	if err != nil {
+		t.Fatalf("LoadCertificateProfiles: %v", err)
+	}
+	if len(profiles) != 3 {
+		t.Fatalf("profiles = %d", len(profiles))
+	}
+	want := map[string][2]bool{
+		"default":       {true, true},
+		"explicit-true": {true, true},
+		"disabled":      {false, false},
+	}
+	for index := range profiles {
+		profile := &profiles[index]
+		expected, ok := want[profile.Name]
+		if !ok {
+			t.Fatalf("unexpected profile %q", profile.Name)
+		}
+		if profile.IncludesSubjectKeyIdentifier() != expected[0] ||
+			profile.IncludesAuthorityKeyIdentifier() != expected[1] {
+			t.Errorf("%s: identifiers = %v/%v, want %v/%v", profile.Name,
+				profile.IncludesSubjectKeyIdentifier(), profile.IncludesAuthorityKeyIdentifier(),
+				expected[0], expected[1])
+		}
+	}
+	if profiles[0].SubjectKeyIdentifier != nil || profiles[0].AuthorityKeyIdentifier != nil {
+		t.Error("unset switches are not nil")
+	}
+	if profiles[1].SubjectKeyIdentifier == nil || !*profiles[1].SubjectKeyIdentifier ||
+		profiles[1].AuthorityKeyIdentifier == nil || !*profiles[1].AuthorityKeyIdentifier {
+		t.Error("explicit true switches not stored")
+	}
+	if profiles[2].SubjectKeyIdentifier == nil || *profiles[2].SubjectKeyIdentifier ||
+		profiles[2].AuthorityKeyIdentifier == nil || *profiles[2].AuthorityKeyIdentifier {
+		t.Error("false switches not stored")
+	}
+
+	// A nil profile behaves like one with both switches unset.
+	var absent *CertificateProfile
+	if !absent.IncludesSubjectKeyIdentifier() || !absent.IncludesAuthorityKeyIdentifier() {
+		t.Error("nil profile does not default to true")
 	}
 }
 

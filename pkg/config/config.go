@@ -100,6 +100,25 @@ type CertificateProfile struct {
 	Usage    *CertificateUsage
 	Policy   *CertificatePolicy
 	Template *CertificateTemplate
+	// SubjectKeyIdentifier and AuthorityKeyIdentifier switch the
+	// subjectKeyIdentifier and authorityKeyIdentifier extensions.  Nil means
+	// the default, true.
+	SubjectKeyIdentifier   *bool
+	AuthorityKeyIdentifier *bool
+}
+
+// IncludesSubjectKeyIdentifier reports whether the profile adds the
+// subjectKeyIdentifier extension.  An unset switch, and a nil profile,
+// default to true.
+func (p *CertificateProfile) IncludesSubjectKeyIdentifier() bool {
+	return p == nil || p.SubjectKeyIdentifier == nil || *p.SubjectKeyIdentifier
+}
+
+// IncludesAuthorityKeyIdentifier reports whether the profile adds the
+// authorityKeyIdentifier extension.  An unset switch, and a nil profile,
+// default to true.
+func (p *CertificateProfile) IncludesAuthorityKeyIdentifier() bool {
+	return p == nil || p.AuthorityKeyIdentifier == nil || *p.AuthorityKeyIdentifier
 }
 
 // Config is the in-memory configuration shared by the CLI, GUI and server.
@@ -542,6 +561,17 @@ func (l *loader) parseString(node *yaml.Node, what string, minLength int, option
 	return value, nil
 }
 
+func (l *loader) parseBool(node *yaml.Node, what string) (bool, error) {
+	if node == nil || !isScalar(node) || node.Tag != "!!bool" {
+		return false, l.errorAt(node, "%s must be a boolean", what)
+	}
+	var value bool
+	if err := node.Decode(&value); err != nil {
+		return false, l.errorAt(node, "%s must be a boolean", what)
+	}
+	return value, nil
+}
+
 func (l *loader) parseUint(node *yaml.Node, what string, maximum uint64, optional bool) (uint64, error) {
 	if node == nil {
 		return 0, nil
@@ -806,7 +836,26 @@ func (l *loader) parseProfile(mapping *yaml.Node, profile *CertificateProfile) e
 		}
 		profile.Template = template
 	}
-	return l.checkKeys(mapping, "name", "usage", "policy", "template")
+	if value, found, err = l.lookup(mapping, "subject_key_identifier"); err != nil {
+		return err
+	} else if found && !isNull(value) {
+		enabled, err := l.parseBool(value, "certificate_profiles[].subject_key_identifier")
+		if err != nil {
+			return err
+		}
+		profile.SubjectKeyIdentifier = &enabled
+	}
+	if value, found, err = l.lookup(mapping, "authority_key_identifier"); err != nil {
+		return err
+	} else if found && !isNull(value) {
+		enabled, err := l.parseBool(value, "certificate_profiles[].authority_key_identifier")
+		if err != nil {
+			return err
+		}
+		profile.AuthorityKeyIdentifier = &enabled
+	}
+	return l.checkKeys(mapping, "name", "usage", "policy", "template",
+		"subject_key_identifier", "authority_key_identifier")
 }
 
 func (l *loader) parseProfileUsage(mapping *yaml.Node, usage *CertificateUsage) error {

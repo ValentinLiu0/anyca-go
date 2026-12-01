@@ -274,14 +274,14 @@ var commands = []command{
 		summary: "Issue a certificate by signing a PKCS #10 request.",
 		usage:   "(--ca-name <name> | --ca-id <id>) --in <path> --basic [options]",
 		options: certIssueOptions,
-		details: "One of --ca-name and --ca-id is required. --basic copies the CSR subject and subjectAltName and requires --is-ca and --certificate-profile; keyUsage and basicConstraints are critical. The certificate profile supplies keyUsage and optional policy, extended key usage and authority information extensions. authorityKeyIdentifier is added unless --no-aki; CA certificates also receive subjectKeyIdentifier unless --no-ski. The certificate is written to --out and recorded under the issuing CA in the store.",
+		details: "One of --ca-name and --ca-id is required. --basic copies the CSR subject and subjectAltName and requires --is-ca and --certificate-profile; keyUsage and basicConstraints are critical. The certificate profile supplies keyUsage and optional policy, extended key usage and authority information extensions. subjectKeyIdentifier and authorityKeyIdentifier are added unless --no-ski/--no-aki or disabled by the profile switches subject_key_identifier and authority_key_identifier, both true by default; authorityKeyIdentifier needs an issuer certificate. Adding authorityKeyIdentifier to a CA certificate or subjectKeyIdentifier to an end-entity certificate prints a warning. The certificate is written to --out and recorded under the issuing CA in the store.",
 	},
 	{
 		group: "cert", name: "new-root",
 		summary: "Generate a self-signed root certificate.",
 		usage:   "[options]",
 		options: certNewRootOptions,
-		details: "Self-signed: --key-uri names both the subject and signing key. The certificate is written to --out and is not registered as a CA; use 'ca create' to create a managed self-signed CA. A profile usage containing keyCertSign requires --is-ca true.",
+		details: "Self-signed: --key-uri names both the subject and signing key. The certificate is written to --out and is not registered as a CA; use 'ca create' to create a managed self-signed CA. A profile usage containing keyCertSign requires --is-ca true. The profile switches subject_key_identifier and authority_key_identifier, both true by default, control the key identifier extensions; a self-signed certificate has no authority key identifier. A profile that adds authorityKeyIdentifier to a CA certificate or subjectKeyIdentifier to an end-entity certificate prints a warning.",
 	},
 	{
 		group: "cert", name: "record",

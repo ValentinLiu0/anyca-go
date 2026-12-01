@@ -10,10 +10,20 @@
 #   policy     cps                -> certificatePolicies
 #   template   aia                -> authorityInfoAccess
 #              crl_uris           -> cRLDistributionPoints
+#
+# Two profile-level switches control the key identifier extensions.  Both
+# default to true; set one to false to omit that extension:
+#
+#   subject_key_identifier: false    -> no subjectKeyIdentifier
+#   authority_key_identifier: false  -> no authorityKeyIdentifier
+#
+# A profile that adds authorityKeyIdentifier to a CA certificate, or
+# subjectKeyIdentifier to an end-entity certificate, produces a warning.
 
 certificate_profiles:
   # The default profile for "ca create": CA key usages only.
   - name: "ca"
+    authority_key_identifier: false
     usage:
       basic_usages:
         - "digitalSignature"
@@ -23,6 +33,7 @@ certificate_profiles:
   # No usage part: only the policy and authority-information extensions are
   # added.
   - name: "default"
+    subject_key_identifier: false
     policy:
       cps:
         - oid: "2.23.140.1.4.1"
@@ -37,6 +48,7 @@ certificate_profiles:
 
   # All three parts.
   - name: "code-signing"
+    subject_key_identifier: false
     usage:
       basic_usages:
         - "digitalSignature"
